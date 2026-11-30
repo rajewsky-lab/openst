@@ -33,3 +33,21 @@ jobs:
       - run: pip install mkdocs-material mkdocs-autorefs mknotebooks mike
       - run: mike deploy --push --update-aliases ${{ github.ref_name }} latest
       - run: mike set-default --push latest
+      # mike publishes under /<version>/, but the FFPE entry point must live at
+      # /openst/ffpe/. Build once more and copy that page to the branch root.
+      - name: Build site for the FFPE redirect
+        run: mkdocs build --site-dir .redirect-site
+      - name: Publish the FFPE redirect at the site root
+        run: |
+          git fetch origin gh-pages
+          git worktree add --detach .gh-pages origin/gh-pages
+          mkdir -p .gh-pages/ffpe
+          cp .redirect-site/ffpe/index.html .gh-pages/ffpe/index.html
+          cd .gh-pages
+          git add ffpe/index.html
+          if git diff --cached --quiet; then
+            echo "FFPE redirect is already up to date"
+          else
+            git commit -m "docs: publish the FFPE redirect at the site root"
+            git push origin HEAD:gh-pages
+          fi
